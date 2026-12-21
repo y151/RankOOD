@@ -731,9 +731,9 @@ def train_model(model: nn.Module, take: Callable[[torch.Tensor], torch.Tensor],
     step = 0
     model.train()
     for ep in range(epochs):
-        perm = torch.randperm(n, generator=gen)
+        sample_order = torch.randperm(n, generator=gen)
         for s in range(0, n, batch_size):
-            idx = perm[s:s + batch_size]
+            idx = sample_order[s:s + batch_size]
             cur_lr = lr * 0.5 * (1.0 + math.cos(math.pi * step / steps))
             for pg in opt.param_groups:
                 pg["lr"] = cur_lr
@@ -759,16 +759,16 @@ def train_model(model: nn.Module, take: Callable[[torch.Tensor], torch.Tensor],
                 )
                 if use_teacher_targets:
                     tpb = teacher_prob.index_select(0, idx_dev)
-                    perm, q_suffix = conditional_pl_targets(tpb, kd_temp, K)
+                    rank_perm, q_suffix = conditional_pl_targets(tpb, kd_temp, K)
                     if alpha > 0.0:
                         loss = loss + alpha * conditional_pl_kd_loss(
-                            logits.float(), perm, q_suffix, kd_temp)
+                            logits.float(), rank_perm, q_suffix, kd_temp)
                     if (prototype_bank is not None and feature_vectors is not None
                             and feature_lambda > 0.0
                             and ep >= feature_warmup_epochs):
                         layer_weights = feature_layer_weights or {}
                         feature_loss = nested_feature_kd_loss(
-                            feature_vectors, prototype_bank, perm, q_suffix,
+                            feature_vectors, prototype_bank, rank_perm, q_suffix,
                             feature_temp, layer_weights)
                         loss = loss + feature_lambda * feature_loss
             if scaler is not None:
